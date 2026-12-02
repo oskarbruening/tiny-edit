@@ -13,6 +13,7 @@
     "preview": "electron-vite preview",
     "icon": "node scripts/make-icon.mjs",
     "package": "npm run build && electron-builder --mac",
+    "package:release": "npm run build && electron-builder --mac --config electron-builder.release.yml --publish never",
     "lint": "eslint .",
     "typecheck": "tsc -b tsconfig.node.json tsconfig.web.json tsconfig.e2e.json",
     "format": "prettier --write .",

@@ -1,0 +1,18 @@
+# Release build: Developer ID signed, hardened runtime, notarised, signed DMG.
+# Used by `npm run package:release` (CI: .github/workflows/release.yml). Everything else, including
+# targets, file associations and fuses, comes from electron-builder.yml, which stays ad-hoc so a
+# local `npm run package` needs no certificate and no Apple account. See docs/release.md.
+extends: ./electron-builder.yml
+# Fail instead of silently shipping an unsigned build when no Developer ID identity is found.
+forceCodeSigning: true
+mac:
+  # Empty = auto-discover the "Developer ID Application" certificate (CI imports it from CSC_LINK).
+  # Overrides the ad-hoc "-" from the base config.
+  identity: ""
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Notarises and staples the .app using APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER.
+  notarize: true
+dmg:
+  sign: true
