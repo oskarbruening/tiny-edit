@@ -80,6 +80,7 @@ from the same page.
 4. The release is published as soon as the run succeeds; its notes are that version's `CHANGELOG.md`
    block plus install instructions. Download the DMG from the release page, install it and smoke-test
    it: the packaged build has the fuses flipped and runs under the hardened runtime.
+5. Nothing to do for the download page: it asks GitHub for the newest release each time it loads.
 
 ### When the run fails
 
@@ -90,6 +91,19 @@ from the same page.
 - **App crashes on launch only in the release build:** most likely a missing hardened-runtime
   entitlement. `build/entitlements.mac.plist` grants only `com.apple.security.cs.allow-jit`; add the
   narrowest entitlement that fixes it, never a blanket set.
+
+## Download page
+
+`site/` is a one-page download site published to GitHub Pages at
+<https://oskarbruening.github.io/tiny-edit/> by `.github/workflows/pages.yml`. A release page always
+lists every asset (DMG, updater zip, `update.json`, GitHub's two source archives), so this page offers
+the DMG alone. When it loads it asks `api.github.com/repos/oskarbruening/tiny-edit/releases/latest`
+for the `-arm64.dmg` asset and points the button at it, showing the version and size. If the API is
+unreachable or rate-limited (60 requests an hour per visitor IP), the button falls back to the latest
+release page. The workflow runs only when `site/` changes, never on a release.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then run
+**Actions → Download page → Run workflow** once (or merge a change to `site/`).
 
 ## Signed build on your own Mac (optional)
 
