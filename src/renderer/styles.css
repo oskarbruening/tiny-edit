@@ -114,6 +114,17 @@ html.sidebar-hidden .sidebar {
   -webkit-app-region: drag;
 }
 
+/* Small grey caption above the file list. */
+.sidebar__label {
+  flex: 0 0 auto;
+  padding: 0 14px 2px;
+  color: var(--te-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
 .sidebar__list {
   flex: 1;
   margin: 0;

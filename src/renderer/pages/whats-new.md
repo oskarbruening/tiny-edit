@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A label for your files.** The sidebar now has a small grey "FILE SHORTCUTS" heading above the list, so it's clear these are shortcuts to files that live elsewhere on your Mac.
 - **Choose where new files go.** ⌘N now opens the standard Save window, so you pick the folder and the name yourself. It starts next to the file you're working on, named "Untitled.md". If you pick a file that's already there, Tiny Edit simply opens it and leaves its contents alone.
 
 ## 0.3.2 — 2026-10-30

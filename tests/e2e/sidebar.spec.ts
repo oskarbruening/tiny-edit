@@ -17,6 +17,20 @@ test("drag to reorder and drag the divider; both persist", async () => {
     const items = page.locator(".sidebar__item");
     await expect(items).toHaveText(["one", "two", "three"]);
 
+    // Grey "FILE SHORTCUTS" caption sits above the files, in the theme's muted colour.
+    const label = page.locator(".sidebar__label");
+    await expect(label).toHaveText("FILE SHORTCUTS");
+    expect((await label.boundingBox())!.y).toBeLessThan((await items.nth(0).boundingBox())!.y);
+    const colors = await label.evaluate((n) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--te-muted)";
+      document.body.append(probe);
+      const muted = getComputedStyle(probe).color;
+      probe.remove();
+      return { label: getComputedStyle(n).color, muted };
+    });
+    expect(colors.label).toBe(colors.muted);
+
     await items.nth(2).dragTo(items.nth(0), { targetPosition: { x: 10, y: 2 } });
     await expect(items).toHaveText(["three", "one", "two"]);
 

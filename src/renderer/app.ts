@@ -42,7 +42,9 @@ export function mount(root: HTMLElement): Shell {
   const divider = el("div", "sidebar__divider");
   divider.setAttribute("role", "separator");
   divider.setAttribute("aria-orientation", "vertical");
-  sidebar.append(el("div", "sidebar__header"), list, divider);
+  const label = el("div", "sidebar__label");
+  label.textContent = "FILE SHORTCUTS";
+  sidebar.append(el("div", "sidebar__header"), label, list, divider);
 
   const editor = el("main", "editor");
   const noticeHost = el("div", "editor__notice");

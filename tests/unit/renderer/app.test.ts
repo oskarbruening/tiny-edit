@@ -136,6 +136,9 @@ describe("mount", () => {
     const root = document.createElement("div");
     const shell = mount(root);
     expect(root.querySelector("aside.sidebar ul.sidebar__list")).toBe(shell.list);
+    const label = root.querySelector("aside.sidebar .sidebar__label")!;
+    expect(label.textContent).toBe("FILE SHORTCUTS");
+    expect(label.nextElementSibling).toBe(shell.list); // directly above the files
     expect(root.querySelector("main.editor .editor__notice")).toBe(shell.noticeHost);
     expect(root.querySelector("main.editor .editor__host")).toBe(shell.editorHost);
     expect(root.querySelector(".sidebar .sidebar__divider")).toBe(shell.divider);
