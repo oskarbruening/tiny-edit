@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-16
 
 - 2026-12-16 — Sidebar: a small grey "FILE SHORTCUTS" caption now sits above the file list.
 
