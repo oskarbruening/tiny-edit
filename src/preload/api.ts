@@ -33,7 +33,7 @@ export function createApi(deps: PreloadDeps): Api {
     patchState: (patch: StatePatch) => call<AppState>(CHANNELS.statePatch, patch),
     readFile: (path) => call(CHANNELS.fileRead, path),
     writeFile: (req) => call(CHANNELS.fileWrite, req),
-    createFile: (dir, name) => call(CHANNELS.fileCreate, dir, name),
+    createFile: (dir) => call(CHANNELS.fileCreate, dir),
     addFiles: (paths) => call(CHANNELS.filesAdd, paths),
     revealFile: (path) => call(CHANNELS.filesReveal, path),
     copyPath: (path) => call(CHANNELS.filesCopyPath, path),

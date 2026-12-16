@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchApp } from "./helpers";
 
-test("menu: New File inline input, Close File, Toggle Sidebar, Zoom, window title", async () => {
+test("menu: New File Save dialog, Close File, Toggle Sidebar, Zoom, window title", async () => {
   const work = await mkdtemp(join(tmpdir(), "tiny-edit-menu-"));
   const { app, close, userData } = await launchApp();
   try {
@@ -25,28 +25,36 @@ test("menu: New File inline input, Close File, Toggle Sidebar, Zoom, window titl
     const clickMenu = (id: string) =>
       app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()!.getMenuItemById(id)!.click(), id);
 
+    // Stub the native Save dialog and record what it was asked to show.
+    const stubSave = (filePath: string | null) =>
+      app.evaluate(({ dialog }, filePath) => {
+        const g = globalThis as unknown as { saveCalls: unknown[] };
+        g.saveCalls = [];
+        dialog.showSaveDialog = (async (...args: unknown[]) => {
+          g.saveCalls.push(args[args.length - 1]);
+          return filePath === null ? { canceled: true, filePath: "" } : { canceled: false, filePath };
+        }) as typeof dialog.showSaveDialog;
+      }, filePath);
+    const saveCalls = () =>
+      app.evaluate(() => (globalThis as unknown as { saveCalls: { defaultPath: string }[] }).saveCalls);
+
+    // Cancel: nothing created, nothing added.
+    await stubSave(null);
     await clickMenu("new-file");
-    const input = page.locator(".sidebar__new-input");
-    await expect(input).toBeFocused();
-    // keyboard.type, not fill(): fill uses CDP Input.insertText, which can hang in Electron
-    // when the window is not frontmost (see CLAUDE.md → Testing).
-    await page.keyboard.type("alpha");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".sidebar__new-error")).toHaveText("alpha.md already exists");
-    // Meta+A would be swallowed by the Edit menu's Select All role; clear the field with Backspace.
-    // Focus must still be on the field after an error; report the thief if not.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const a = document.activeElement;
-          return a ? `${a.tagName.toLowerCase()}.${a.className}` : "none";
-        }),
-      )
-      .toBe("input.sidebar__new-input");
-    for (let i = 0; i < "alpha".length; i++) await page.keyboard.press("Backspace");
-    await page.keyboard.type("beta");
-    await expect(input).toHaveValue("beta");
-    await page.keyboard.press("Enter");
+    await expect.poll(saveCalls).toHaveLength(1);
+    expect((await saveCalls())[0]!.defaultPath).toBe(join(work, "Untitled.md")); // active file's folder
+    await expect(page.locator(".sidebar__item")).toHaveText(["alpha"]);
+    await expect(page.locator(".sidebar__new-input")).toHaveCount(0); // no inline name field
+
+    // Picking an existing file opens it unchanged.
+    await stubSave(a);
+    await clickMenu("new-file");
+    await expect(page.locator(".sidebar__item")).toHaveText(["alpha"]);
+    expect(await readFile(a, "utf8")).toBe("alpha\n");
+
+    // A new name (no extension) creates an empty .md and selects it.
+    await stubSave(join(work, "beta"));
+    await clickMenu("new-file");
     await expect(page.locator(".sidebar__item")).toHaveText(["alpha", "beta"]);
     await expect(page.locator(".sidebar__item.is-active")).toHaveText("beta");
     expect(await readFile(join(work, "beta.md"), "utf8")).toBe("");

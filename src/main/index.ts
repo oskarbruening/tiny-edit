@@ -10,6 +10,7 @@ import {
   protocol,
   screen,
   shell,
+  type SaveDialogOptions,
 } from "electron";
 import * as fs from "node:fs";
 import { join } from "node:path";
@@ -121,6 +122,29 @@ if (!app.requestSingleInstanceLock()) {
         : await dialog.showOpenDialog({ properties: ["openFile", "multiSelections"] });
       return result.canceled ? [] : result.filePaths;
     };
+    /** Cmd+N: the native Save dialog picks the new file's folder and name. */
+    const pickSavePath = async (defaultPath: string): Promise<string | null> => {
+      const [win] = BrowserWindow.getAllWindows();
+      const options: SaveDialogOptions = {
+        title: "New File",
+        defaultPath,
+        buttonLabel: "Create",
+        properties: ["createDirectory", "showOverwriteConfirmation"],
+      };
+      const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+      return result.canceled || !result.filePath ? null : result.filePath;
+    };
+    /** Cmd+N could not create the chosen file: say why instead of failing silently. */
+    const reportCreateFailed = (error: string): void => {
+      const [win] = BrowserWindow.getAllWindows();
+      const options = {
+        type: "warning" as const,
+        message: "Tiny Edit could not create the file.",
+        detail: error,
+        buttons: ["OK"],
+      };
+      void (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+    };
     const sendMenuAction = (action: unknown): void => send(CHANNELS.menuAction, action);
     /** Dropped / opened paths the app refused: say so instead of silently ignoring them. */
     const reportRejected = (rejected: Rejection[]): void => {
@@ -161,6 +185,8 @@ if (!app.requestSingleInstanceLock()) {
         Menu.buildFromTemplate(template).popup();
       },
       pickFiles,
+      pickSavePath,
+      onCreateFailed: reportCreateFailed,
       defaultDir: () => app.getPath("documents"),
       themes: () => ({ themes: allThemes(), appearance: appearance() }),
     });

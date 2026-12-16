@@ -158,15 +158,81 @@ describe("registerIpc", () => {
     );
   });
 
-  it("file:create adds the new file to the list; failures do not", async () => {
-    const r = (await call(CHANNELS.fileCreate, dir, "notes")) as { ok: boolean; path?: string };
-    expect(r.ok).toBe(true);
-    expect(store.get().files.map((f) => f.path)).toEqual([join(dir, "notes.md")]);
-    expect(sent).toEqual([{ channel: "files:opened", payload: { paths: [join(dir, "notes.md")] } }]);
-    const dup = (await call(CHANNELS.fileCreate, dir, "notes")) as { ok: boolean };
-    expect(dup.ok).toBe(false);
-    expect(store.get().files).toHaveLength(1);
-    await expect(async () => call(CHANNELS.fileCreate, dir, 3)).rejects.toThrow("name a string");
+  it("file:create without a Save dialog hook is a cancel; bad arguments throw", async () => {
+    expect(await call(CHANNELS.fileCreate, dir)).toEqual({ ok: false, canceled: true });
+    expect(store.get().files).toEqual([]);
+    expect(sent).toEqual([]);
+    await expect(async () => call(CHANNELS.fileCreate, 3)).rejects.toThrow("absolute path or null");
+    await expect(async () => call(CHANNELS.fileCreate, "rel/dir")).rejects.toThrow("absolute path or null");
+  });
+
+  describe("file:create with the Save dialog", () => {
+    const setup = (picked: string | null) => {
+      const h = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+      const pickSavePath = vi.fn(async (_defaultPath: string) => picked);
+      const onCreateFailed = vi.fn();
+      const onRejected = vi.fn();
+      registerIpc({
+        ipcMain: { handle: (ch, fn) => h.set(ch, fn) },
+        store,
+        files: new Files(fs),
+        shell,
+        clipboard,
+        pickSavePath,
+        onCreateFailed,
+        onRejected,
+        defaultDir: () => "/Docs",
+      });
+      const create = (d: unknown) => h.get(CHANNELS.fileCreate)!(event, d);
+      return { create, pickSavePath, onCreateFailed, onRejected };
+    };
+
+    it("suggests Untitled.md in the given folder (Documents when null)", async () => {
+      const t = setup(null);
+      expect(await t.create(join(dir, "sub", "..", "x"))).toEqual({ ok: false, canceled: true });
+      expect(t.pickSavePath).toHaveBeenLastCalledWith(join(dir, "x", "Untitled.md"));
+      await t.create(null);
+      expect(t.pickSavePath).toHaveBeenLastCalledWith(join("/Docs", "Untitled.md"));
+      expect(store.get().files).toEqual([]);
+    });
+
+    it("creates an empty file at the chosen path, appending .md when there is no extension", async () => {
+      const t = setup(join(dir, "notes"));
+      expect(await t.create(dir)).toEqual({ ok: true, path: join(dir, "notes.md") });
+      expect(fs.readFileSync(join(dir, "notes.md"), "utf8")).toBe("");
+      expect(store.get().files.map((f) => f.path)).toEqual([join(dir, "notes.md")]);
+      expect(sent).toEqual([{ channel: "files:opened", payload: { paths: [join(dir, "notes.md")] } }]);
+    });
+
+    it("a chosen file that already exists is opened unchanged, never emptied", async () => {
+      const existing = join(dir, "keep.md");
+      fs.writeFileSync(existing, "my words\n");
+      const t = setup(existing);
+      expect(await t.create(dir)).toEqual({ ok: true, path: existing });
+      expect(fs.readFileSync(existing, "utf8")).toBe("my words\n");
+      expect(store.get().files.map((f) => f.path)).toEqual([existing]);
+      expect(sent).toEqual([{ channel: "files:opened", payload: { paths: [existing] } }]);
+      expect(t.onCreateFailed).not.toHaveBeenCalled();
+    });
+
+    it("an existing file the app cannot open is reported, not touched", async () => {
+      const bin = join(dir, "photo.png");
+      fs.writeFileSync(bin, new Uint8Array([0, 1]));
+      const t = setup(bin);
+      expect(await t.create(dir)).toEqual({ ok: false, error: "photo.png already exists" });
+      expect(t.onRejected).toHaveBeenCalledWith([{ path: bin, reason: "extension" }]);
+      expect(store.get().files).toEqual([]);
+      expect(fs.readFileSync(bin)).toEqual(Buffer.from([0, 1]));
+    });
+
+    it("other failures go to the warning hook; a relative pick throws", async () => {
+      const t = setup(join(dir, "missing-folder", "a.md"));
+      expect(await t.create(dir)).toEqual({ ok: false, error: "Folder does not exist" });
+      expect(t.onCreateFailed).toHaveBeenCalledWith("Folder does not exist");
+      expect(store.get().files).toEqual([]);
+      const r = setup("relative.md");
+      await expect(async () => r.create(dir)).rejects.toThrow("chosen path must be absolute");
+    });
   });
 
   it("files:add appends accepted paths once and reports rejections", async () => {
@@ -334,23 +400,19 @@ describe("registerIpc", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("file:create with a null dir uses the default folder; rejects other non-strings", async () => {
+  it("file:create with a null dir and no default folder suggests a bare Untitled.md", async () => {
     const h = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+    const pickSavePath = vi.fn(async () => null);
     registerIpc({
       ipcMain: { handle: (ch, fn) => h.set(ch, fn) },
       store,
       files: new Files(fs),
       shell,
       clipboard,
-      defaultDir: () => dir,
+      pickSavePath,
     });
-    const r = (await h.get(CHANNELS.fileCreate)!(event, null, "fresh")) as { ok: boolean; path?: string };
-    expect(r).toEqual({ ok: true, path: join(dir, "fresh.md") });
-    await expect(async () => h.get(CHANNELS.fileCreate)!(event, 5, "x")).rejects.toThrow(
-      "dir must be a string or null",
-    );
-    const noDefault = (await call(CHANNELS.fileCreate, null, "orphan")) as { ok: boolean };
-    expect(noDefault.ok).toBe(false); // "" is not absolute
+    expect(await h.get(CHANNELS.fileCreate)!(event, null)).toEqual({ ok: false, canceled: true });
+    expect(pickSavePath).toHaveBeenCalledWith("Untitled.md");
   });
 
   it("themes:list returns the injected themes, or an empty light default", () => {

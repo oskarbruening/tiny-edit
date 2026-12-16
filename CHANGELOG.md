@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-16
+
+- 2026-12-16 — Sidebar: a small grey "FILE SHORTCUTS" caption now sits above the file list.
+
+- 2026-12-16 — New File (⌘N) now opens the macOS Save dialog to choose the folder and name, instead of a name field in the sidebar. It starts in the active file's folder with the name "Untitled.md". Picking a file that already exists opens it unchanged; it is never emptied.
+
 ## 0.3.2 — 2026-10-30
 
 - 2026-10-30 — Editor: typing three backticks on a line of its own adds the closing fence on the line below; the caret stays after the opening fence so a language can be typed, and Enter lands inside the block. Typing three backticks inside a block that is still open just closes it, as before. Undo removes both fences.

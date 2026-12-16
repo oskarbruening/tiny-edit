@@ -33,7 +33,7 @@ describe("createApi", () => {
     });
     await expect(api.readFile("/a.md")).resolves.toEqual({ channel: "file:read", args: ["/a.md"] });
     await expect(api.writeFile(req)).resolves.toEqual({ channel: "file:write", args: [req] });
-    await expect(api.createFile("/d", "n")).resolves.toEqual({ channel: "file:create", args: ["/d", "n"] });
+    await expect(api.createFile("/d")).resolves.toEqual({ channel: "file:create", args: ["/d"] });
     await expect(api.addFiles(["/a.md"])).resolves.toEqual({ channel: "files:add", args: [["/a.md"]] });
     await expect(api.revealFile("/a.md")).resolves.toEqual({ channel: "files:reveal", args: ["/a.md"] });
     await expect(api.copyPath("/a.md")).resolves.toEqual({ channel: "files:copyPath", args: ["/a.md"] });
@@ -54,7 +54,7 @@ describe("createApi", () => {
     });
     await expect(api.removeFile("/a.md")).resolves.toEqual({ channel: "files:remove", args: ["/a.md"] });
     await expect(api.openFileDialog()).resolves.toEqual({ channel: "files:openDialog", args: [] });
-    await expect(api.createFile(null, "n")).resolves.toEqual({ channel: "file:create", args: [null, "n"] });
+    await expect(api.createFile(null)).resolves.toEqual({ channel: "file:create", args: [null] });
     await expect(api.listThemes()).resolves.toEqual({ channel: "themes:list", args: [] });
   });
 

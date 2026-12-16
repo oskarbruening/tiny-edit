@@ -1,6 +1,12 @@
 import type { IpcMainInvokeEvent } from "electron";
-import { isAbsolute } from "node:path";
-import { CHANNELS, type Channel, type MenuAction, type ThemesList } from "../shared/ipc";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import {
+  CHANNELS,
+  type Channel,
+  type CreateFileResult,
+  type MenuAction,
+  type ThemesList,
+} from "../shared/ipc";
 import { parsePatch, type AppState } from "../shared/state";
 import { formatOf } from "../shared/text";
 import { formatText } from "./format";
@@ -32,13 +38,20 @@ export type IpcDeps = {
   showContextMenu?: (path: string, send: (action: MenuAction) => void) => void;
   /** Shows the Open… dialog and resolves to the chosen paths ([] when cancelled). */
   pickFiles?: () => Promise<string[]>;
-  /** Fallback folder for Cmd+N when the list is empty (app.getPath("documents")). */
+  /** Shows the Save dialog for Cmd+N, starting at `defaultPath`; resolves to the chosen path or null when cancelled. */
+  pickSavePath?: (defaultPath: string) => Promise<string | null>;
+  /** Cmd+N could not create the chosen file (permissions, missing folder…); main shows the warning dialog. */
+  onCreateFailed?: (error: string) => void;
+  /** Fallback folder for Cmd+N when no file is active (app.getPath("documents")). */
   defaultDir?: () => string;
   /** Built-in + user themes and the OS appearance. */
   themes?: () => ThemesList;
 };
 
 export class IpcError extends Error {}
+
+/** The name the Cmd+N Save dialog suggests. */
+export const NEW_FILE_NAME = "Untitled.md";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -116,13 +129,29 @@ export function registerIpc(deps: IpcDeps): void {
     return result;
   });
 
-  guard(CHANNELS.fileCreate, async (event, dir, name) => {
-    if ((typeof dir !== "string" && dir !== null) || typeof name !== "string")
-      throw new IpcError("file:create: dir must be a string or null and name a string");
-    const folder = dir ?? deps.defaultDir?.() ?? "";
-    const result = await files.create(folder, name);
-    if (result.ok) appendFiles(event, [result.path]);
-    return result;
+  guard(CHANNELS.fileCreate, async (event, dir): Promise<CreateFileResult> => {
+    if ((typeof dir !== "string" || !isAbsolute(dir)) && dir !== null)
+      throw new IpcError("file:create: dir must be an absolute path or null");
+    const folder = dir === null ? (deps.defaultDir?.() ?? "") : resolve(dir);
+    const picked = (await deps.pickSavePath?.(join(folder, NEW_FILE_NAME))) ?? null;
+    if (picked === null) return { ok: false, canceled: true };
+    if (!isAbsolute(picked)) throw new IpcError("file:create: chosen path must be absolute");
+    const target = resolve(picked);
+    const result = await files.create(dirname(target), basename(target));
+    if (result.ok) {
+      appendFiles(event, [result.path]);
+      return result;
+    }
+    if (result.existing) {
+      // The user picked a file that is already there: open it as it is, never empty it.
+      const opened = await files.accept([result.existing]);
+      appendFiles(event, opened.added);
+      if (opened.added[0]) return { ok: true, path: opened.added[0] };
+      deps.onRejected?.(opened.rejected);
+      return { ok: false, error: result.error };
+    }
+    deps.onCreateFailed?.(result.error);
+    return { ok: false, error: result.error };
   });
 
   guard(CHANNELS.filesAdd, async (event, raw) => {
