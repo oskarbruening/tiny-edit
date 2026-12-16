@@ -56,6 +56,9 @@ describe("parseState", () => {
       files: [{ path: "/a.md", anchor: 3, head: 7, scrollTop: 100 }],
       activePath: "/a.md",
       recentlyClosed: ["/old1.md", "/old2.md"],
+      autoUpdate: false,
+      updateCheckedAt: 1_700_000_000_000,
+      skippedVersion: "1.4.0",
       junk: 1,
     };
     const parsed = parseState(full);
@@ -163,6 +166,27 @@ describe("parseFiles", () => {
   });
   it("returns [] for non-arrays", () => {
     expect(parseFiles({})).toEqual([]);
+  });
+});
+
+describe("update settings", () => {
+  it("default to automatic checks, never checked, nothing skipped", () => {
+    const d = defaultState();
+    expect([d.autoUpdate, d.updateCheckedAt, d.skippedVersion]).toEqual([true, 0, null]);
+  });
+
+  it("fall back field by field when invalid", () => {
+    const parsed = parseState({ autoUpdate: "yes", updateCheckedAt: -5, skippedVersion: "1.4" });
+    expect([parsed.autoUpdate, parsed.updateCheckedAt, parsed.skippedVersion]).toEqual([true, 0, null]);
+    expect(parseState({ updateCheckedAt: "x" }).updateCheckedAt).toBe(0);
+  });
+
+  it("only autoUpdate is patchable by the renderer", () => {
+    const current = defaultState();
+    expect(parsePatch({ autoUpdate: false }, current)).toEqual({ autoUpdate: false });
+    expect(parsePatch({ autoUpdate: "no", updateCheckedAt: 5, skippedVersion: "9.9.9" }, current)).toEqual(
+      {},
+    );
   });
 });
 

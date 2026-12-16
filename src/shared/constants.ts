@@ -14,3 +14,6 @@ export const APP_NAME = "Tiny Edit";
 
 /** Env var that redirects userData; used by E2E tests for isolation. */
 export const USER_DATA_ENV = "TINY_EDIT_USER_DATA";
+
+/** The public repository (Help → Tiny Edit on GitHub, the About panel). */
+export const REPO_URL = "https://github.com/oskarbruening/tiny-edit";

@@ -19,6 +19,10 @@ export type MenuDeps = {
   recentItems: readonly { path: string; label: string }[];
   /** Re-open a recently-closed file. */
   openRecent: (path: string) => void;
+  /** Tiny Edit → Check for Updates… (a manual check; the result shows in the update bar). */
+  checkForUpdates: () => void;
+  /** Help → Tiny Edit on GitHub: opens the repository in the browser. */
+  openGitHub: () => void;
 };
 
 /** File → Recently Closed: one item per remembered path, or a disabled placeholder when empty. */
@@ -111,6 +115,7 @@ export function menuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] {
       label: APP_NAME,
       submenu: [
         { role: "about" },
+        { id: "check-updates", label: "Check for Updates…", click: () => deps.checkForUpdates() },
         { type: "separator" },
         {
           id: "settings",
@@ -175,7 +180,10 @@ export function menuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] {
     { role: "windowMenu" },
     {
       role: "help",
-      submenu: [{ id: "whats-new", label: "What's New", click: relay({ type: "showWhatsNew" }) }],
+      submenu: [
+        { id: "whats-new", label: "What's New", click: relay({ type: "showWhatsNew" }) },
+        { id: "github", label: "Tiny Edit on GitHub", click: () => deps.openGitHub() },
+      ],
     },
   ];
 }

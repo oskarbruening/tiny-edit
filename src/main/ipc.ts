@@ -13,6 +13,8 @@ import { formatText } from "./format";
 import { forgetOpened, rememberClosed } from "./recent";
 import type { Files, Rejection, WriteRequest } from "./files";
 import type { StateStore } from "./state";
+import type { Updater } from "./updater";
+import type { UpdateStatus } from "../shared/update";
 
 export type IpcMainLike = {
   handle(channel: Channel, listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown): void;
@@ -46,6 +48,8 @@ export type IpcDeps = {
   defaultDir?: () => string;
   /** Built-in + user themes and the OS appearance. */
   themes?: () => ThemesList;
+  /** The auto-updater (absent in tests that don't exercise it). */
+  updater?: Pick<Updater, "status" | "download" | "skip" | "install" | "dismiss">;
 };
 
 export class IpcError extends Error {}
@@ -221,6 +225,15 @@ export function registerIpc(deps: IpcDeps): void {
       recentlyClosed: rememberClosed(s.recentlyClosed, path), // closed → remember for File → Recently Closed
     });
   });
+
+  guard(CHANNELS.updateGet, (): UpdateStatus => deps.updater?.status ?? { kind: "idle" });
+  guard(CHANNELS.updateDownload, () => deps.updater?.download());
+  guard(CHANNELS.updateSkip, (_event, raw) => {
+    if (typeof raw !== "string") throw new IpcError(`${CHANNELS.updateSkip}: version must be a string`);
+    deps.updater?.skip(raw);
+  });
+  guard(CHANNELS.updateInstall, () => deps.updater?.install());
+  guard(CHANNELS.updateDismiss, () => deps.updater?.dismiss());
 
   guard(CHANNELS.themesList, (): ThemesList => deps.themes?.() ?? { themes: [], appearance: "light" });
 

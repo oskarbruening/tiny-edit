@@ -20,6 +20,7 @@ A small, fast editor for plain-text and markdown files.
 - Support for all the usual "⌘N" (new file, you choose where to save it), "⌘O" (open file)
   - File → Recently Closed reopens files you removed from the sidebar (last 50)
 - Themes available and customizable in settings
+- Updates itself: a bar at the top tells you when a new version is ready (turn it off in settings)
 
 ## Code Block Example
 

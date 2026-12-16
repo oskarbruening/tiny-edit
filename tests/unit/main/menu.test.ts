@@ -19,6 +19,8 @@ const base = () => ({
   canFormat: true,
   recentItems: [] as { path: string; label: string }[],
   openRecent: vi.fn(),
+  checkForUpdates: vi.fn(),
+  openGitHub: vi.fn(),
 });
 
 describe("menuTemplate", () => {
@@ -60,6 +62,7 @@ describe("menuTemplate", () => {
     const appMenu = t[0]!.submenu as MenuItemConstructorOptions[];
     expect(appMenu.map((i) => i.role ?? i.id ?? i.type)).toEqual([
       "about",
+      "check-updates",
       "separator",
       "settings",
       "separator",
@@ -84,6 +87,22 @@ describe("menuTemplate", () => {
     expect(item.label).toBe("What's New");
     click(item);
     expect(deps.send).toHaveBeenCalledWith({ type: "showWhatsNew" });
+  });
+
+  it("Tiny Edit → Check for Updates… runs a manual check", () => {
+    const deps = base();
+    const item = byId(menuTemplate(deps), "check-updates");
+    expect(item.label).toBe("Check for Updates…");
+    click(item);
+    expect(deps.checkForUpdates).toHaveBeenCalledOnce();
+  });
+
+  it("Help → Tiny Edit on GitHub opens the repository", () => {
+    const deps = base();
+    const item = byId(menuTemplate(deps), "github");
+    expect(item.label).toBe("Tiny Edit on GitHub");
+    click(item);
+    expect(deps.openGitHub).toHaveBeenCalledOnce();
   });
 
   it("puts the Theme submenu in View", () => {

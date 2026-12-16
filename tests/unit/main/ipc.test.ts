@@ -61,6 +61,7 @@ describe("registerIpc", () => {
     CHANNELS.menuAction,
     CHANNELS.themesChanged,
     CHANNELS.appearanceChanged,
+    CHANNELS.updateStatus,
   ];
   const requestChannels = Object.values(CHANNELS).filter((c) => !pushChannels.includes(c));
 
@@ -597,5 +598,44 @@ describe("openPaths", () => {
     } finally {
       await rm(d, { recursive: true, force: true });
     }
+  });
+});
+
+describe("update channels", () => {
+  it("forward to the updater, validate the skipped version, and work without one", async () => {
+    const updater = {
+      status: { kind: "available" as const, version: "1.4.0" },
+      download: vi.fn(),
+      skip: vi.fn(),
+      install: vi.fn(),
+      dismiss: vi.fn(),
+    };
+    const local = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>();
+    registerIpc({
+      ipcMain: { handle: (ch, fn) => local.set(ch, fn) },
+      store,
+      files: new Files(fs),
+      shell,
+      clipboard,
+      updater,
+    });
+    const run = (ch: string, ...args: unknown[]) => local.get(ch)!(event, ...args);
+    expect(run(CHANNELS.updateGet)).toEqual({ kind: "available", version: "1.4.0" });
+    run(CHANNELS.updateDownload);
+    run(CHANNELS.updateSkip, "1.4.0");
+    run(CHANNELS.updateInstall);
+    run(CHANNELS.updateDismiss);
+    expect(updater.download).toHaveBeenCalledOnce();
+    expect(updater.skip).toHaveBeenCalledWith("1.4.0");
+    expect(updater.install).toHaveBeenCalledOnce();
+    expect(updater.dismiss).toHaveBeenCalledOnce();
+    await expect(async () => run(CHANNELS.updateSkip, 42)).rejects.toThrow(IpcError);
+    expect(updater.skip).toHaveBeenCalledOnce();
+
+    // The default registration (no updater) answers idle and ignores the rest.
+    expect(call(CHANNELS.updateGet)).toEqual({ kind: "idle" });
+    for (const ch of [CHANNELS.updateDownload, CHANNELS.updateInstall, CHANNELS.updateDismiss])
+      expect(call(ch)).toBeUndefined();
+    expect(call(CHANNELS.updateSkip, "1.4.0")).toBeUndefined();
   });
 });

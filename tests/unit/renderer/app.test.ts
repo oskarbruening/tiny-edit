@@ -12,6 +12,7 @@ import {
 import type { Api, FilesOpened, MenuAction, WatchChanged, WatchMissing } from "../../../src/shared/ipc";
 import { BUILTIN_THEMES, MEADOW, type Appearance, type Theme } from "../../../src/shared/themes";
 import { defaultState, type AppState } from "../../../src/shared/state";
+import type { UpdateStatus } from "../../../src/shared/update";
 import { WELCOME_PAGE, WHATS_NEW_PAGE } from "../../../src/renderer/pages/pages";
 
 function fakeApi(state: AppState, contents: Record<string, string>) {
@@ -22,6 +23,7 @@ function fakeApi(state: AppState, contents: Record<string, string>) {
   let menuAction: ((a: MenuAction) => void) | null = null;
   let themesChanged: ((t: Theme[]) => void) | null = null;
   let appearanceChanged: ((a: Appearance) => void) | null = null;
+  let updateStatus: ((s: UpdateStatus) => void) | null = null;
   const disk = { ...contents };
   const writes: { path: string; text: string; force: boolean }[] = [];
   let conflictNext = false;
@@ -108,6 +110,16 @@ function fakeApi(state: AppState, contents: Record<string, string>) {
       appearanceChanged = cb;
       return () => (appearanceChanged = null);
     }),
+    openExternal: vi.fn(async () => undefined),
+    getUpdateStatus: vi.fn(async () => ({ kind: "idle" as const })),
+    onUpdateStatus: vi.fn((cb: (s: UpdateStatus) => void) => {
+      updateStatus = cb;
+      return () => (updateStatus = null);
+    }),
+    downloadUpdate: vi.fn(async () => undefined),
+    skipUpdate: vi.fn(async () => undefined),
+    installUpdate: vi.fn(async () => undefined),
+    dismissUpdate: vi.fn(async () => undefined),
   } as unknown as Api;
   return {
     api,
@@ -122,6 +134,7 @@ function fakeApi(state: AppState, contents: Record<string, string>) {
     menu: (a: MenuAction) => menuAction?.(a),
     themes: (t: Theme[]) => themesChanged?.(t),
     appearance: (a: Appearance) => appearanceChanged?.(a),
+    update: (s: UpdateStatus) => updateStatus?.(s),
     state: () => state,
   };
 }
@@ -248,6 +261,35 @@ describe("boot", () => {
     f.fire({ paths: ["/unknown.md"] });
     await vi.waitFor(() => expect(f.api.getState).toHaveBeenCalledTimes(3));
     expect(app.editor.currentPath).toBe("/new.md");
+  });
+
+  it("shows the update bar above the file notice and relays its buttons to main", async () => {
+    const f = fakeApi(defaultState(), {});
+    const app = await boot(document.createElement("div"), f.api);
+    apps.push(app);
+    const host = app.shell.updateHost;
+    expect(host.nextElementSibling).toBe(app.shell.noticeHost);
+    expect(app.updateBar.visible).toBe(false);
+    f.update({ kind: "available", version: "1.4.0" });
+    expect(app.updateBar.message).toBe("New version 1.4.0 available.");
+    host.querySelector<HTMLAnchorElement>(".update-bar__link")!.click();
+    expect(f.api.openExternal).toHaveBeenCalledWith(
+      "https://github.com/oskarbruening/tiny-edit/blob/main/CHANGELOG.md",
+    );
+    const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("button")];
+    buttons()[0]!.click();
+    expect(f.api.downloadUpdate).toHaveBeenCalled();
+    buttons()[1]!.click();
+    expect(f.api.skipUpdate).toHaveBeenCalledWith("1.4.0");
+    f.update({ kind: "ready", version: "1.4.0" });
+    buttons()[0]!.click();
+    expect(f.api.installUpdate).toHaveBeenCalled();
+    buttons()[1]!.click();
+    expect(f.api.dismissUpdate).toHaveBeenCalled();
+    app.dispose();
+    apps.pop();
+    f.update({ kind: "available", version: "2.0.0" });
+    expect(app.updateBar.message).toBe("Restart to open new version");
   });
 
   it("dispose unsubscribes", async () => {
@@ -917,6 +959,14 @@ describe("boot", () => {
       box.dispatchEvent(new Event("change", { bubbles: true }));
       expect(app.store.get().highlight).toBe(true);
       expect(document.documentElement.classList.contains("highlight-off")).toBe(false);
+
+      // Automatic update checks: on by default, persisted when switched.
+      const auto = app.shell.settingsHost.querySelector<HTMLInputElement>("#settings-auto-update")!;
+      expect(auto.checked).toBe(true);
+      auto.checked = false;
+      auto.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(app.store.get().autoUpdate).toBe(false);
+      expect(f.api.patchState).toHaveBeenLastCalledWith({ autoUpdate: false });
 
       // Zoom from the menu moves the slider 1 px at a time.
       app.handleMenuAction({ type: "zoomOut" });
