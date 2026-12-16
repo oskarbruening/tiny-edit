@@ -274,11 +274,6 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
         }
       }),
     onContextMenu: (path) => void api.showFileMenu(path),
-    onCreate: async (name) => {
-      const active = store.get().activePath;
-      const result = await api.createFile(active ? parentDir(active) : null, name);
-      return result.ok ? null : result.error;
-    },
     onReorder: (path, target, position) => {
       store.patch({ files: reorder(store.get().files, path, target, position) });
       render();
@@ -414,10 +409,26 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
     if (result.ok) editor.formatDocument(path, result.text);
   }
 
+  /**
+   * Cmd+N: main shows the Save dialog (starting in the active file's folder) and creates the file;
+   * the new file arrives through files:opened and is selected there. One dialog at a time.
+   */
+  let newFileOpen = false;
+  async function newFile(): Promise<void> {
+    if (newFileOpen) return;
+    newFileOpen = true;
+    try {
+      const active = store.get().activePath;
+      await api.createFile(active ? parentDir(active) : null);
+    } finally {
+      newFileOpen = false;
+    }
+  }
+
   function handleMenuAction(action: MenuAction): void {
     switch (action.type) {
       case "newFile":
-        sidebar.showNewFileInput();
+        void newFile();
         break;
       case "closeFile": {
         const active = editor.currentPath;

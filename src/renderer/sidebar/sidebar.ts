@@ -9,7 +9,6 @@ export type ActiveScope = { from: number; to: number } | null;
 export type SidebarProps = {
   onSelect: (path: string) => void;
   onContextMenu?: (path: string) => void;
-  onCreate?: (name: string) => Promise<string | null>;
   /** An outline item was clicked: show that file's heading section (index into its TOC). */
   onSelectHeading?: (path: string, index: number) => void;
   /** `path` was dropped before/after `target` (both listed). */
@@ -44,9 +43,6 @@ export class Sidebar {
   private activeScope: ActiveScope = null;
   /** Paths whose outline is expanded in the list. Kept across renders. */
   private readonly expanded = new Set<string>();
-  private creating: { input: HTMLInputElement; error: HTMLElement } | null = null;
-  /** True while render() swaps nodes; a blur caused by that swap must not cancel the input. */
-  private rendering = false;
 
   constructor(
     private readonly list: HTMLElement,
@@ -122,19 +118,14 @@ export class Sidebar {
     this.tocs = tocs;
     this.activeScope = activeScope;
     const nodes: HTMLElement[] = [];
-    if (files.length === 0 && !this.creating) {
+    if (files.length === 0) {
       const empty = document.createElement("li");
       empty.className = "sidebar__empty";
       empty.innerHTML = "Drop .md or .txt files here<br />⌘N new file";
       nodes.push(empty);
     }
     for (const f of files) nodes.push(this.fileItem(f, activePath));
-    if (this.creating) nodes.push(this.creating.input.parentElement as HTMLElement);
-    const refocus = this.creating !== null && document.activeElement === this.creating.input;
-    this.rendering = true;
     this.list.replaceChildren(...nodes);
-    this.rendering = false;
-    if (refocus) this.creating!.input.focus();
   }
 
   /** One file: a name row (with an outline chevron when it has a TOC) and the expanded outline. */
@@ -195,69 +186,6 @@ export class Sidebar {
   private toggleToc(path: string): void {
     if (!this.expanded.delete(path)) this.expanded.add(path);
     this.render(this.files, this.activePath, this.missing, this.tocs, this.activeScope);
-  }
-
-  /** Cmd+N: an inline name field at the bottom of the list. Enter creates, Esc cancels. */
-  showNewFileInput(): void {
-    if (this.creating) {
-      this.creating.input.focus();
-      return;
-    }
-    const li = document.createElement("li");
-    li.className = "sidebar__new";
-    const input = document.createElement("input");
-    input.className = "sidebar__new-input";
-    input.type = "text";
-    input.placeholder = "New file name";
-    input.spellcheck = false;
-    input.setAttribute("autocorrect", "off");
-    input.setAttribute("autocapitalize", "off");
-    const error = document.createElement("div");
-    error.className = "sidebar__new-error";
-    error.hidden = true;
-    li.append(input, error);
-    this.creating = { input, error };
-
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        this.hideNewFileInput();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        void this.submitNewFile();
-      }
-    });
-    input.addEventListener("blur", () => {
-      // Clicking elsewhere with an empty field just cancels; a typed name stays until Enter/Esc.
-      // A blur caused by our own re-render (the node being re-appended) is not a cancel.
-      if (this.rendering) return;
-      if (this.creating && input.value.trim() === "") this.hideNewFileInput();
-    });
-
-    this.render(this.files, this.activePath, this.missing, this.tocs, this.activeScope);
-    input.focus();
-  }
-
-  hideNewFileInput(): void {
-    if (!this.creating) return;
-    this.creating = null;
-    this.render(this.files, this.activePath, this.missing, this.tocs, this.activeScope);
-  }
-
-  get isCreating(): boolean {
-    return this.creating !== null;
-  }
-
-  private async submitNewFile(): Promise<void> {
-    if (!this.creating || !this.props.onCreate) return;
-    const { input, error } = this.creating;
-    const message = await this.props.onCreate(input.value);
-    if (!this.creating) return;
-    if (message) {
-      error.textContent = message;
-      error.hidden = false;
-      input.focus();
-    } else this.hideNewFileInput();
   }
 
   /** The list item under a reorder drag, or null for anything else (Finder drops, text). */

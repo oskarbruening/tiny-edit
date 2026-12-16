@@ -85,11 +85,10 @@ function fakeApi(state: AppState, contents: Record<string, string>) {
       };
       return state;
     }),
-    createFile: vi.fn(async (dir: string | null, name: string) =>
-      name === "dup"
-        ? { ok: false as const, error: "dup.md already exists" }
-        : { ok: true as const, path: `${dir ?? "/Documents"}/${name}.md` },
-    ),
+    createFile: vi.fn(async (dir: string | null) => ({
+      ok: true as const,
+      path: `${dir ?? "/Documents"}/Untitled.md`,
+    })),
     showFileMenu: vi.fn(async () => undefined),
     addFiles: vi.fn(async (paths: string[]) => {
       const fresh = paths.filter((p) => !state.files.some((f) => f.path === p));
@@ -823,34 +822,32 @@ describe("boot", () => {
       expect(app.editor.currentPath).toBe("/a.md");
     });
 
-    it("newFile shows the inline input; creating uses the active file's folder, errors come back inline", async () => {
+    it("newFile asks main for the Save dialog in the active file's folder, one dialog at a time", async () => {
       const f = fakeApi(twoFiles(), { "/a.md": "aaa", "/b.md": "bbb" });
       const app = await boot(document.createElement("div"), f.api);
       apps.push(app);
-      f.menu({ type: "newFile" });
-      const input = app.shell.list.querySelector<HTMLInputElement>(".sidebar__new-input")!;
-      input.value = "dup";
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await vi.waitFor(() =>
-        expect(app.shell.list.querySelector(".sidebar__new-error")?.textContent).toBe(
-          "dup.md already exists",
-        ),
+      let finish!: () => void;
+      vi.mocked(f.api.createFile).mockImplementationOnce(
+        () => new Promise((r) => (finish = () => r({ ok: false as const, canceled: true as const }))),
       );
-      expect(f.api.createFile).toHaveBeenCalledWith("/", "dup");
-      input.value = "fresh";
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(app.sidebar.isCreating).toBe(false));
+      f.menu({ type: "newFile" });
+      f.menu({ type: "newFile" }); // second Cmd+N while the dialog is open: ignored
+      expect(f.api.createFile).toHaveBeenCalledTimes(1);
+      expect(f.api.createFile).toHaveBeenCalledWith("/");
+      finish();
+      await vi.waitFor(async () => {
+        f.menu({ type: "newFile" });
+        expect(f.api.createFile).toHaveBeenCalledTimes(2);
+      });
+      expect(app.shell.list.querySelector("input")).toBeNull(); // no inline name field any more
     });
 
-    it("newFile with an empty list creates in the default folder", async () => {
+    it("newFile with no active file lets main pick the default folder", async () => {
       const f = fakeApi(defaultState(), {});
       const app = await boot(document.createElement("div"), f.api);
       apps.push(app);
       app.handleMenuAction({ type: "newFile" });
-      const input = app.shell.list.querySelector<HTMLInputElement>(".sidebar__new-input")!;
-      input.value = "n";
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(f.api.createFile).toHaveBeenCalledWith(null, "n"));
+      await vi.waitFor(() => expect(f.api.createFile).toHaveBeenCalledWith(null));
     });
 
     it("find/replace open the search panel on the active file only", async () => {
