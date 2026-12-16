@@ -52,7 +52,8 @@ export type RejectReason = "not-absolute" | "missing" | "symlink" | "binary" | "
 export type Rejection = { path: string; reason: RejectReason };
 export type AcceptResult = { added: string[]; rejected: Rejection[] };
 
-export type CreateResult = { ok: true; path: string } | { ok: false; error: string };
+/** `existing`: the target already exists (it is never touched); the caller may open it instead. */
+export type CreateResult = { ok: true; path: string } | { ok: false; error: string; existing?: string };
 
 const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -140,7 +141,7 @@ export class Files {
       return { ok: true, path };
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
-      if (code === "EEXIST") return { ok: false, error: `${named.name} already exists` };
+      if (code === "EEXIST") return { ok: false, error: `${named.name} already exists`, existing: path };
       if (code === "ENOENT") return { ok: false, error: "Folder does not exist" };
       return { ok: false, error: `Could not create ${named.name}` };
     }

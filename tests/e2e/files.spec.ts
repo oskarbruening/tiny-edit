@@ -15,6 +15,16 @@ test("files flow through window.api: add, read, write with guard, conflict, crea
 
     const page = await app.firstWindow();
     await page.waitForSelector("#app");
+    // Stub the native Save dialog: it would block the test (Playwright cannot drive it).
+    await app.evaluate(
+      ({ dialog }, p) => {
+        dialog.showSaveDialog = (async () => ({
+          canceled: false,
+          filePath: p,
+        })) as typeof dialog.showSaveDialog;
+      },
+      join(work, "fresh"),
+    );
 
     const r1 = await page.evaluate(
       async ({ md, bin, work }) => {
@@ -32,7 +42,7 @@ test("files flow through window.api: add, read, write with guard, conflict, crea
           bom: read.bom,
           expected: read.stamp,
         });
-        const created = await api.createFile(work, "fresh");
+        const created = await api.createFile(work);
         const state = await api.getState();
         return { before, add, read, w1, created, files: state.files.map((f) => f.path) };
       },

@@ -114,6 +114,17 @@ html.sidebar-hidden .sidebar {
   -webkit-app-region: drag;
 }
 
+/* Small grey caption above the file list. */
+.sidebar__label {
+  flex: 0 0 auto;
+  padding: 0 14px 2px;
+  color: var(--te-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
 .sidebar__list {
   flex: 1;
   margin: 0;
@@ -232,29 +243,6 @@ html.sidebar-hidden .sidebar {
 .sidebar.is-dragover {
   background: var(--te-primary-container);
   box-shadow: inset 0 0 0 2px var(--te-primary);
-}
-
-.sidebar__new {
-  padding: 4px 2px;
-}
-
-.sidebar__new-input {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  padding: 3px 6px;
-  color: var(--te-ink);
-  background: var(--te-card);
-  border: 1px solid var(--te-primary);
-  border-radius: var(--te-radius-sm);
-  outline: none;
-}
-
-.sidebar__new-error {
-  margin-top: 3px;
-  padding: 0 4px;
-  font-size: 11px;
-  color: var(--te-danger);
 }
 
 .sidebar__empty {

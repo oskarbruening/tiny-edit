@@ -120,7 +120,11 @@ describe("Files.create", () => {
     const r = await files.create(dir, "notes");
     expect(r).toEqual({ ok: true, path: join(dir, "notes.md") });
     expect(fs.readFileSync(join(dir, "notes.md"), "utf8")).toBe("");
-    expect(await files.create(dir, "notes.md")).toEqual({ ok: false, error: "notes.md already exists" });
+    expect(await files.create(dir, "notes.md")).toEqual({
+      ok: false,
+      error: "notes.md already exists",
+      existing: join(dir, "notes.md"),
+    });
   });
   it("rejects bad names, relative or missing folders", async () => {
     expect((await files.create(dir, "")).ok).toBe(false);

@@ -22,7 +22,7 @@ export const CHANNELS = {
   shellOpenExternal: "shell:openExternal",
   /** R→M: pretty-format the given buffer text for a listed file (Edit → Pretty Format). */
   formatRun: "format:run",
-  /** M→R: files were added to the list (drop, Cmd+N, Finder open). */
+  /** M→R: files were added to the list (drop, Cmd+N Save dialog, Finder open). */
   filesOpened: "files:opened",
   /** M→R: the window is closing; save everything, then answer with renderer:flushed { pending }. */
   rendererFlush: "renderer:flush",
@@ -70,7 +70,9 @@ export type WriteFileRequest = {
 };
 export type WriteFileResult = { ok: true; stamp: FileStamp } | { ok: false; conflict: FileStamp };
 export type AddFilesResult = { added: string[]; rejected: { path: string; reason: string }[] };
-export type CreateFileResult = { ok: true; path: string } | { ok: false; error: string };
+/** `canceled`: the user closed the Save dialog. `ok: true` with an existing path: that file was opened unchanged. */
+export type CreateFileResult =
+  { ok: true; path: string } | { ok: false; canceled: true } | { ok: false; error: string };
 
 export type FormatRequest = { path: string; text: string };
 /** `ok: false` → the file could not be formatted (invalid JSON/XML/…); main shows the warning dialog. */
@@ -87,8 +89,12 @@ export type Api = {
   readFile(path: string): Promise<ReadFileResult>;
   /** Atomic write with the mtime/size guard; conflict instead of overwrite unless `force`. */
   writeFile(req: WriteFileRequest): Promise<WriteFileResult>;
-  /** Creates an empty file (`.md` appended when no extension) and adds it to the list. `dir` null → Documents. */
-  createFile(dir: string | null, name: string): Promise<CreateFileResult>;
+  /**
+   * Shows the native Save dialog (starting in `dir`, Documents when null, name "Untitled.md"), creates
+   * an empty file at the chosen path (`.md` appended when no extension) and adds it to the list. A path
+   * that already exists is opened unchanged, never emptied. Main shows a dialog for other failures.
+   */
+  createFile(dir: string | null): Promise<CreateFileResult>;
   /** Validates dropped/opened paths, appends the accepted ones to the list, returns both sets. Main shows a dialog for refused paths. */
   addFiles(paths: string[]): Promise<AddFilesResult>;
   revealFile(path: string): Promise<void>;

@@ -17,7 +17,7 @@ A small, fast editor for plain-text and markdown files.
   - Links like this https://edensrise.com have an open-in-browser button on hover
   - JSON, HTML, XML, YAML and TOML files get their own syntax highlighting
 - Pretty Format (⇧⌥F) tidies a Markdown, JSON, HTML, XML or YAML file with two-space indentation
-- Support for all the usual "⌘N" (new file), "⌘O" (open file)
+- Support for all the usual "⌘N" (new file, you choose where to save it), "⌘O" (open file)
   - File → Recently Closed reopens files you removed from the sidebar (last 50)
 - Themes available and customizable in settings
 
