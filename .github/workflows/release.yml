@@ -71,6 +71,10 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: npm run package:release
 
+      - name: Zip the app for the updater
+        # ditto keeps the signature, stapled ticket and symlinks intact (Squirrel.Mac installs from it).
+        run: ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+
       - name: Notarise and staple the DMG
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
