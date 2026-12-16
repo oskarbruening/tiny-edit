@@ -1,12 +1,14 @@
 // Wiring only. Logic lives in the sibling modules so it can be unit-tested without Electron.
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   clipboard,
   dialog,
   ipcMain,
   Menu,
   nativeTheme,
+  net,
   protocol,
   screen,
   shell,
@@ -32,7 +34,9 @@ import { FlushGate, guardClose } from "./flushGate";
 import { Watcher } from "./watcher";
 import { CHANNELS } from "../shared/ipc";
 import { trackWindowState, validateBounds } from "./windowState";
-import { USER_DATA_ENV } from "../shared/constants";
+import { REPO_URL, USER_DATA_ENV } from "../shared/constants";
+import { UPDATE_FEED_ENV, UPDATE_FEED_URL } from "../shared/update";
+import { Updater } from "./updater";
 
 const userData = process.env[USER_DATA_ENV];
 if (userData) app.setPath("userData", userData);
@@ -165,6 +169,39 @@ if (!app.requestSingleInstanceLock()) {
       void (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
     };
     const openDeps = { files, store, send, onRejected: reportRejected };
+    // Updates: packaged builds use the GitHub Releases feed; dev/E2E builds only with a test feed.
+    const testFeed = app.isPackaged ? undefined : process.env[UPDATE_FEED_ENV];
+    const updater = new Updater({
+      currentVersion: app.getVersion(),
+      feedUrl: testFeed ?? UPDATE_FEED_URL,
+      enabled: app.isPackaged || Boolean(testFeed),
+      fetchJson: async (url) => {
+        const res = await net.fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      },
+      // Squirrel.Mac only; elsewhere Electron's autoUpdater silently does nothing, so fail visibly.
+      autoUpdater: () => {
+        if (process.platform !== "darwin") throw new Error("Updates are only supported on macOS");
+        return autoUpdater;
+      },
+      settings: () => store.get(),
+      saveSettings: (patch) => store.patch(patch),
+      send: (status) => send(CHANNELS.updateStatus, status),
+      ...(testFeed ? { firstCheckDelayMs: 500 } : {}),
+    });
+    let lastAutoUpdate = state.autoUpdate;
+    store.subscribe((s) => {
+      if (s.autoUpdate === lastAutoUpdate) return;
+      lastAutoUpdate = s.autoUpdate;
+      if (s.autoUpdate) void updater.checkIfDue();
+    });
+    const openGitHub = (): void => void shell.openExternal(REPO_URL);
+    app.setAboutPanelOptions({
+      applicationName: APP_NAME,
+      applicationVersion: app.getVersion(),
+      credits: `Open Source project on GitHub\n${REPO_URL.replace("https://", "")}`,
+    });
     registerIpc({
       ipcMain,
       store,
@@ -189,6 +226,7 @@ if (!app.requestSingleInstanceLock()) {
       onCreateFailed: reportCreateFailed,
       defaultDir: () => app.getPath("documents"),
       themes: () => ({ themes: allThemes(), appearance: appearance() }),
+      updater,
     });
     const openThemesFolder = (): void => void shell.openPath(join(app.getPath("userData"), "themes"));
     const rebuildMenu = (): void =>
@@ -204,6 +242,8 @@ if (!app.requestSingleInstanceLock()) {
             canFormat: formatOf(store.get().activePath ?? "") !== null,
             recentItems: recentItems(store.get().recentlyClosed, app.getPath("home")),
             openRecent: (path) => void openPaths([path], openDeps),
+            checkForUpdates: () => void updater.check(true),
+            openGitHub,
           }),
         ),
       );
@@ -258,7 +298,9 @@ if (!app.requestSingleInstanceLock()) {
     };
     guardClose(win, flushGate, () => store.flush(), confirmDiscard);
     win.on("focus", () => void watcher.checkAll());
+    updater.start();
     win.on("closed", () => {
+      updater.stop();
       watcher.close();
       userThemes.close();
     });

@@ -56,6 +56,11 @@ describe("createApi", () => {
     await expect(api.openFileDialog()).resolves.toEqual({ channel: "files:openDialog", args: [] });
     await expect(api.createFile(null)).resolves.toEqual({ channel: "file:create", args: [null] });
     await expect(api.listThemes()).resolves.toEqual({ channel: "themes:list", args: [] });
+    await expect(api.getUpdateStatus()).resolves.toEqual({ channel: "update:get", args: [] });
+    await expect(api.downloadUpdate()).resolves.toEqual({ channel: "update:download", args: [] });
+    await expect(api.skipUpdate("1.4.0")).resolves.toEqual({ channel: "update:skip", args: ["1.4.0"] });
+    await expect(api.installUpdate()).resolves.toEqual({ channel: "update:install", args: [] });
+    await expect(api.dismissUpdate()).resolves.toEqual({ channel: "update:dismiss", args: [] });
   });
 
   it("pathForFile returns the path and swallows webUtils errors as empty string", () => {
@@ -108,6 +113,8 @@ describe("createApi", () => {
     api.onMenuAction(vi.fn());
     api.onThemesChanged(vi.fn());
     api.onAppearanceChanged(vi.fn());
+    const status = vi.fn();
+    api.onUpdateStatus(status);
     const channels = d.on.mock.calls.map((c) => c[0]);
     expect(channels).toEqual(
       expect.arrayContaining([
@@ -116,8 +123,12 @@ describe("createApi", () => {
         "menu:action",
         "themes:changed",
         "appearance:changed",
+        "update:status",
       ]),
     );
+    const u = d.on.mock.calls.find((c) => c[0] === "update:status")![1] as (e: unknown, p: unknown) => void;
+    u({ sender: "secret" }, { kind: "ready", version: "1.4.0" });
+    expect(status).toHaveBeenCalledWith({ kind: "ready", version: "1.4.0" });
     const l = d.on.mock.calls.find((c) => c[0] === "watch:missing")![1] as (e: unknown, p: unknown) => void;
     l({}, { path: "/a.md" });
     expect(missing).toHaveBeenCalledWith({ path: "/a.md" });

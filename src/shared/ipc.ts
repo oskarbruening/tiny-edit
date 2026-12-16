@@ -6,6 +6,7 @@
 import type { AppState, StatePatch } from "./state";
 import type { Eol } from "./text";
 import type { Appearance, Theme } from "./themes";
+import type { UpdateStatus } from "./update";
 
 export const CHANNELS = {
   stateGet: "state:get",
@@ -44,6 +45,18 @@ export const CHANNELS = {
   themesChanged: "themes:changed",
   /** M→R: macOS switched between light and dark. */
   appearanceChanged: "appearance:changed",
+  /** R→M: the current update status (the bar re-reads it after a reload). */
+  updateGet: "update:get",
+  /** R→M: download the available update (update bar → Download). */
+  updateDownload: "update:download",
+  /** R→M: never offer this version automatically again (update bar → Skip This Version). */
+  updateSkip: "update:skip",
+  /** R→M: quit and relaunch into the downloaded update (update bar → Restart Now). */
+  updateInstall: "update:install",
+  /** R→M: hide the update bar (Later / OK); a downloaded update still installs on quit. */
+  updateDismiss: "update:dismiss",
+  /** M→R: the update status changed. */
+  updateStatus: "update:status",
 } as const;
 
 export type Channel = (typeof CHANNELS)[keyof typeof CHANNELS];
@@ -128,6 +141,13 @@ export type Api = {
   listThemes(): Promise<ThemesList>;
   onThemesChanged(cb: (themes: Theme[]) => void): () => void;
   onAppearanceChanged(cb: (appearance: Appearance) => void): () => void;
+  getUpdateStatus(): Promise<UpdateStatus>;
+  downloadUpdate(): Promise<void>;
+  skipUpdate(version: string): Promise<void>;
+  installUpdate(): Promise<void>;
+  dismissUpdate(): Promise<void>;
+  /** Main changed the update status (new version found, download progress, ready). */
+  onUpdateStatus(cb: (status: UpdateStatus) => void): () => void;
 };
 
 export type ThemesList = { themes: Theme[]; appearance: Appearance };
@@ -181,6 +201,12 @@ export const API_KEYS = [
   "listThemes",
   "onThemesChanged",
   "onAppearanceChanged",
+  "getUpdateStatus",
+  "downloadUpdate",
+  "skipUpdate",
+  "installUpdate",
+  "dismissUpdate",
+  "onUpdateStatus",
 ] as const satisfies readonly (keyof Api)[];
 
 // Compile-time guard: every Api key must be listed above.

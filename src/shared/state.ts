@@ -1,4 +1,5 @@
 import { DEFAULT_SIDEBAR_WIDTH, DEFAULT_WINDOW, MIN_WINDOW } from "./constants";
+import { isVersion } from "./update";
 
 /** Shape of userData/state.json. Versioned; parsed field by field so a bad file never blocks launch. */
 export const STATE_VERSION = 1;
@@ -25,13 +26,26 @@ export type AppState = {
    * main; never patched by the renderer.
    */
   recentlyClosed: string[];
+  /** Check GitHub Releases for a new version at most once a day (Settings → Updates). On by default. */
+  autoUpdate: boolean;
+  /** Epoch ms of the last update check (automatic or manual); 0 = never. Owned by main. */
+  updateCheckedAt: number;
+  /** "Skip this version": that version is never offered automatically again. Owned by main. */
+  skippedVersion: string | null;
 };
 
 /** Keys the renderer may patch. `version` and `window` are owned by main. */
 export type StatePatch = Partial<
   Pick<
     AppState,
-    "sidebarWidth" | "sidebarVisible" | "fontSize" | "highlight" | "theme" | "activePath" | "files"
+    | "sidebarWidth"
+    | "sidebarVisible"
+    | "fontSize"
+    | "highlight"
+    | "theme"
+    | "activePath"
+    | "files"
+    | "autoUpdate"
   >
 >;
 
@@ -55,6 +69,9 @@ export function defaultState(): AppState {
     activePath: null,
     files: [],
     recentlyClosed: [],
+    autoUpdate: true,
+    updateCheckedAt: 0,
+    skippedVersion: null,
   };
 }
 
@@ -162,6 +179,9 @@ export function parseState(raw: unknown): AppState {
     activePath: parseActivePath(raw["activePath"], files),
     files,
     recentlyClosed: parseRecentlyClosed(raw["recentlyClosed"]),
+    autoUpdate: typeof raw["autoUpdate"] === "boolean" ? raw["autoUpdate"] : d.autoUpdate,
+    updateCheckedAt: clampInt(raw["updateCheckedAt"], 0, Number.MAX_SAFE_INTEGER, d.updateCheckedAt),
+    skippedVersion: isVersion(raw["skippedVersion"]) ? raw["skippedVersion"] : d.skippedVersion,
   };
 }
 
@@ -184,6 +204,7 @@ export function parsePatch(raw: unknown, current: AppState): StatePatch {
   if ("fontSize" in raw && isFiniteNumber(raw["fontSize"]))
     out.fontSize = clampInt(raw["fontSize"], FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max, current.fontSize);
   if (typeof raw["highlight"] === "boolean") out.highlight = raw["highlight"];
+  if (typeof raw["autoUpdate"] === "boolean") out.autoUpdate = raw["autoUpdate"];
   if (isRecord(raw["theme"])) out.theme = parseTheme(raw["theme"], current.theme);
   if (Array.isArray(raw["files"])) out.files = parseFiles(raw["files"]);
   if ("activePath" in raw) {

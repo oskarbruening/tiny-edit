@@ -4,7 +4,7 @@ A small, fast Markdown and plain-text editor for macOS. It highlights Markdown a
 
 ## Download
 
-Get the latest `Tiny Edit-<version>-arm64.dmg` from [Releases](https://github.com/oskarbruening/tiny-edit/releases/latest), open it and drag Tiny Edit to Applications. Apple Silicon Macs only. The app is signed and notarised by Apple, so it opens without warnings.
+Get the latest `tiny-edit-<version>-arm64.dmg` from [Releases](https://github.com/oskarbruening/tiny-edit/releases/latest), open it and drag Tiny Edit to Applications. Apple Silicon Macs only. The app is signed and notarised by Apple, so it opens without warnings, and it updates itself (Settings → Updates).
 
 ## Development
 

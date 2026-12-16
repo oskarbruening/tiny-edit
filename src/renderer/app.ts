@@ -23,6 +23,7 @@ import { WELCOME_PAGE, WHATS_NEW_PAGE } from "./pages/pages";
 import { Settings } from "./settings/settings";
 import { reorder, Sidebar } from "./sidebar/sidebar";
 import { Store } from "./store";
+import { installUpdateBar, type UpdateBar } from "./updateBar";
 
 export type Shell = {
   sidebar: HTMLElement;
@@ -30,6 +31,7 @@ export type Shell = {
   divider: HTMLElement;
   editorHost: HTMLElement;
   noticeHost: HTMLElement;
+  updateHost: HTMLElement;
   settingsHost: HTMLElement;
 };
 
@@ -48,12 +50,13 @@ export function mount(root: HTMLElement): Shell {
 
   const editor = el("main", "editor");
   const noticeHost = el("div", "editor__notice");
+  const updateHost = el("div", "editor__update");
   const editorHost = el("div", "editor__host");
-  editor.append(el("div", "editor__titlebar"), noticeHost, editorHost);
+  editor.append(el("div", "editor__titlebar"), updateHost, noticeHost, editorHost);
 
   const settingsHost = el("div", "settings");
   root.append(sidebar, editor, settingsHost);
-  return { sidebar, list, divider, editorHost, noticeHost, settingsHost };
+  return { sidebar, list, divider, editorHost, noticeHost, updateHost, settingsHost };
 }
 
 /**
@@ -77,6 +80,7 @@ export type App = {
   editor: Editor;
   sidebar: Sidebar;
   notice: Notice;
+  updateBar: UpdateBar;
   settings: Settings;
   autosave: Autosave;
   meta: Map<string, FileMeta>;
@@ -125,10 +129,12 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
     applyTheme(doc.documentElement, resolveTheme(store.get().theme, themes, appearance));
   paintTheme();
   const notice = new Notice(shell.noticeHost);
+  const updates = installUpdateBar(shell.updateHost, api);
   const settings = new Settings(shell.settingsHost, {
     onTheme: (theme) => store.patch({ theme }),
     onFontSize: (fontSize) => store.patch({ fontSize }),
     onHighlight: (highlight) => store.patch({ highlight }),
+    onAutoUpdate: (autoUpdate) => store.patch({ autoUpdate }),
     onClose: () => {
       if (editor.currentPath) editor.view.focus();
     },
@@ -138,6 +144,7 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
       theme: store.get().theme,
       fontSize: store.get().fontSize,
       highlight: store.get().highlight,
+      autoUpdate: store.get().autoUpdate,
       themes,
     });
   syncSettings();
@@ -565,6 +572,7 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
     editor,
     sidebar,
     notice,
+    updateBar: updates.bar,
     settings,
     autosave,
     meta,
@@ -588,6 +596,7 @@ export async function boot(root: HTMLElement, api: Api, opts: BootOptions = {}):
       unsubscribeMenu();
       unsubscribeThemes();
       unsubscribeAppearance();
+      updates.dispose();
       uninstallDrop();
       uninstallDivider();
       clearTransient();

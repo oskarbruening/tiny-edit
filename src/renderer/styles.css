@@ -281,7 +281,8 @@ html.sidebar-hidden .sidebar {
 
 /* ── Notice bar ──────────────────────────────────────────────────── */
 
-.notice {
+.notice,
+.update-bar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -292,11 +293,13 @@ html.sidebar-hidden .sidebar {
   border-bottom: 1px solid var(--te-line);
 }
 
-.notice__text {
+.notice__text,
+.update-bar__text {
   flex: 1;
 }
 
-.notice__button {
+.notice__button,
+.update-bar__button {
   font: inherit;
   padding: 2px 10px;
   color: var(--te-ink);
@@ -306,8 +309,15 @@ html.sidebar-hidden .sidebar {
   cursor: default;
 }
 
-.notice__button:hover {
+.notice__button:hover,
+.update-bar__button:hover {
   background: var(--te-surface-container-high);
+}
+
+.update-bar__link {
+  color: var(--te-syntax-link);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ── Syntax classes (HighlightStyle → te-*; colours from tokens only) ─────── */

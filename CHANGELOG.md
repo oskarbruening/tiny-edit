@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-16
+
+- 2026-12-16 — Updates: Tiny Edit checks GitHub for a new version at most once a day (Settings → Updates, on by default) and shows a bar above the editor: "New version 1.4.0 available" with Download / Skip this version; the version links to the changelog. Once downloaded: "Restart to open new version" with Restart now / Later (Later installs it on the next quit). Tiny Edit → Check for Updates… checks right away.
+
+- 2026-12-16 — About and Help: the About panel says "Open Source project on GitHub"; Help → Tiny Edit on GitHub opens the repository.
 
 - 2026-12-02 — Download: Tiny Edit is now published as a signed, Apple-notarised DMG on the GitHub Releases page, so it installs on any Apple Silicon Mac without building it yourself and without Gatekeeper warnings.
 

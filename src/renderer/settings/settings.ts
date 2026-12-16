@@ -5,6 +5,7 @@ export type SettingsSnapshot = {
   theme: ThemeState;
   fontSize: number;
   highlight: boolean;
+  autoUpdate: boolean;
   themes: readonly Theme[];
 };
 
@@ -12,6 +13,7 @@ export type SettingsHooks = {
   onTheme: (theme: ThemeState) => void;
   onFontSize: (px: number) => void;
   onHighlight: (on: boolean) => void;
+  onAutoUpdate: (on: boolean) => void;
   /** After the panel closes (the app gives focus back to the editor). */
   onClose?: () => void;
 };
@@ -20,7 +22,7 @@ export const SETTINGS_TITLE = "Settings";
 
 /**
  * The in-window Settings panel (App menu → Settings…, Cmd+,): theme mode and pick, the
- * font-size slider (1 px steps) and the syntax-highlighting switch. Pure DOM; the app feeds it state via `update()` and persists
+ * font-size slider (1 px steps), the syntax-highlighting switch and automatic update checks. Pure DOM; the app feeds it state via `update()` and persists
  * what the hooks report. Esc, the backdrop and Done close it.
  */
 export class Settings {
@@ -33,6 +35,7 @@ export class Settings {
   private readonly fontSlider: HTMLInputElement;
   private readonly fontValue: HTMLElement;
   private readonly highlightBox: HTMLInputElement;
+  private readonly autoUpdateBox: HTMLInputElement;
   private snapshot: SettingsSnapshot | null = null;
 
   constructor(
@@ -114,6 +117,15 @@ export class Settings {
       row(labelFor(this.highlightBox, "Syntax highlighting"), null),
     ]);
 
+    // ── Updates ──
+    this.autoUpdateBox = el("input", "settings__auto-update");
+    this.autoUpdateBox.type = "checkbox";
+    this.autoUpdateBox.id = "settings-auto-update";
+    this.autoUpdateBox.addEventListener("change", () => this.hooks.onAutoUpdate(this.autoUpdateBox.checked));
+    const updatesSection = section("Updates", [
+      row(labelFor(this.autoUpdateBox, "Check for updates automatically (at most once a day)"), null),
+    ]);
+
     // ── Footer ──
     const done = el("button", "settings__done");
     done.type = "button";
@@ -122,14 +134,14 @@ export class Settings {
     const footer = el("footer", "settings__footer");
     footer.append(done);
 
-    this.panel.append(title, themeSection, editorSection, footer);
+    this.panel.append(title, themeSection, editorSection, updatesSection, footer);
     host.append(this.panel);
   }
 
   /** Re-renders every control from the given state. Safe to call while open. */
   update(snapshot: SettingsSnapshot): void {
     this.snapshot = snapshot;
-    const { theme, themes, fontSize, highlight } = snapshot;
+    const { theme, themes, fontSize, highlight, autoUpdate } = snapshot;
     const auto = theme.mode === "auto";
     this.modeAuto.checked = auto;
     this.modeFixed.checked = !auto;
@@ -145,6 +157,7 @@ export class Settings {
     );
     this.fontValue.textContent = `${fontSize} px`;
     this.highlightBox.checked = highlight;
+    this.autoUpdateBox.checked = autoUpdate;
   }
 
   open(): void {

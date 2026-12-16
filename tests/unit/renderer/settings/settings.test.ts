@@ -12,6 +12,7 @@ const snapshot = (over: Partial<SettingsSnapshot> = {}): SettingsSnapshot => ({
   theme: defaultState().theme,
   fontSize: 14,
   highlight: true,
+  autoUpdate: true,
   themes: BUILTIN_THEMES,
   ...over,
 });
@@ -19,7 +20,13 @@ const snapshot = (over: Partial<SettingsSnapshot> = {}): SettingsSnapshot => ({
 function make() {
   const host = document.createElement("div");
   document.body.append(host);
-  const hooks = { onTheme: vi.fn(), onFontSize: vi.fn(), onHighlight: vi.fn(), onClose: vi.fn() };
+  const hooks = {
+    onTheme: vi.fn(),
+    onFontSize: vi.fn(),
+    onHighlight: vi.fn(),
+    onAutoUpdate: vi.fn(),
+    onClose: vi.fn(),
+  };
   const settings = new Settings(host, hooks);
   const q = <T extends Element>(sel: string) => host.querySelector<T>(sel)!;
   return { host, hooks, settings, q };
@@ -42,6 +49,7 @@ describe("Settings", () => {
     expect([...host.querySelectorAll(".settings__heading")].map((h) => h.textContent)).toEqual([
       "Theme",
       "Editor",
+      "Updates",
     ]);
     expect(q(".settings__done").textContent).toBe("Done");
   });
@@ -246,5 +254,21 @@ describe("Settings", () => {
     expect(document.activeElement).toBe(first);
     q<HTMLSelectElement>(".settings__fixed").focus(); // enabled now, and inside the loop
     expect(tab(false)).toBe(true);
+  });
+
+  it("has an Updates section whose checkbox mirrors and reports autoUpdate", () => {
+    const { settings, hooks, q } = make();
+    settings.update(snapshot({ autoUpdate: false }));
+    const box = q<HTMLInputElement>("#settings-auto-update");
+    expect(box.type).toBe("checkbox");
+    expect(box.checked).toBe(false);
+    expect(box.closest("label")!.textContent).toBe("Check for updates automatically (at most once a day)");
+    const headings = [...document.querySelectorAll(".settings__heading")].map((h) => h.textContent);
+    expect(headings).toContain("Updates");
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    expect(hooks.onAutoUpdate).toHaveBeenCalledWith(true);
+    settings.update(snapshot({ autoUpdate: true }));
+    expect(box.checked).toBe(true);
   });
 });

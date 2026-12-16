@@ -1,5 +1,6 @@
-# Builds, signs and notarises the macOS DMG when a version tag is pushed, then publishes a GitHub
-# Release with the DMG attached. Setup (certificate and API key secrets): docs/release.md.
+# Builds, signs and notarises the macOS app when a version tag is pushed, then publishes a GitHub
+# Release with the DMG (manual download), the zip and update.json (the in-app updater's feed).
+# Setup (certificate and API key secrets): docs/release.md.
 name: Release
 
 on:
@@ -33,7 +34,8 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "DMG=dist/Tiny Edit-$version-arm64.dmg" >> "$GITHUB_ENV"
+          echo "DMG=dist/tiny-edit-$version-arm64.dmg" >> "$GITHUB_ENV"
+          echo "ZIP=dist/tiny-edit-$version-arm64.zip" >> "$GITHUB_ENV"
           echo "APP=dist/mac-arm64/Tiny Edit.app" >> "$GITHUB_ENV"
 
       - name: Check signing secrets are set
@@ -88,6 +90,25 @@ jobs:
           spctl --assess --type execute --verbose=2 "$APP"
           xcrun stapler validate "$DMG"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          # The updater installs the app inside the zip: it must be the same signed, stapled app.
+          unzipped="$RUNNER_TEMP/unzipped"
+          rm -rf "$unzipped" && mkdir -p "$unzipped"
+          ditto -x -k "$ZIP" "$unzipped"
+          codesign --verify --deep --strict --verbose=2 "$unzipped/Tiny Edit.app"
+          xcrun stapler validate "$unzipped/Tiny Edit.app"
+
+      - name: Write the update feed
+        run: |
+          node -e '
+            const [version, repo] = process.argv.slice(1);
+            const url = `https://github.com/${repo}/releases/download/v${version}/tiny-edit-${version}-arm64.zip`;
+            const feed = {
+              currentRelease: version,
+              releases: [{ version, updateTo: { version, name: version, pub_date: new Date().toISOString(), notes: "", url } }],
+            };
+            require("fs").writeFileSync("dist/update.json", JSON.stringify(feed, null, 2) + "\n");
+          ' "$VERSION" "$GITHUB_REPOSITORY"
+          cat dist/update.json
 
       - name: Publish GitHub release
         env:
@@ -96,9 +117,9 @@ jobs:
           {
             awk -v v="$VERSION" 'index($0, "## " v " ") == 1 { f = 1; next } /^## / && f { exit } f' CHANGELOG.md
             echo
-            echo "**Install:** download \`Tiny Edit-$VERSION-arm64.dmg\`, open it and drag Tiny Edit to Applications. Apple Silicon Macs only."
+            echo "**Install:** download \`tiny-edit-$VERSION-arm64.dmg\`, open it and drag Tiny Edit to Applications. Apple Silicon Macs only. Installed copies update themselves (Settings → Updates)."
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" "$DMG" --verify-tag --title "Tiny Edit $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "$DMG" "$ZIP" dist/update.json --verify-tag --title "Tiny Edit $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
       - name: Remove API key
         if: always()

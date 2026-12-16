@@ -3,7 +3,8 @@
 Pushing a tag `v<version>` runs `.github/workflows/release.yml` on a GitHub-hosted Apple Silicon
 runner. It builds the app, signs it with the Developer ID certificate, notarises and staples the app
 and the DMG, checks the result with `codesign`, `stapler` and `spctl`, and publishes a GitHub Release
-with `Tiny Edit-<version>-arm64.dmg` attached. Anyone can then download it from
+with three assets: `tiny-edit-<version>-arm64.dmg` (manual download), `tiny-edit-<version>-arm64.zip`
+and `update.json` (the in-app updater's feed; installed copies find the release within a day). Anyone can then download it from
 <https://github.com/oskarbruening/tiny-edit/releases/latest> and open it without Gatekeeper warnings.
 
 Local `npm run package` is unaffected: it stays ad-hoc signed and needs no certificate.
@@ -68,8 +69,8 @@ from the same page.
 
    ```bash
    git checkout main && git pull
-   git tag v0.3.3
-   git push origin v0.3.3
+   git tag v0.5.1
+   git push origin v0.5.1
    ```
 
    The tag must equal `v` + `package.json` `version`, or the workflow stops at its first step.
@@ -83,7 +84,7 @@ from the same page.
 ### When the run fails
 
 - **Tag/version mismatch or missing secret:** fix it, then delete and re-push the tag
-  (`git push --delete origin v0.3.3`, `git tag -d v0.3.3`, tag again).
+  (`git push --delete origin v0.5.1`, `git tag -d v0.5.1`, tag again).
 - **Notarisation rejected:** the log prints a submission id. Inspect it on a Mac:
   `xcrun notarytool log <id> --key AuthKey_XXXXXXXXXX.p8 --key-id XXXXXXXXXX --issuer <issuer id>`.
 - **App crashes on launch only in the release build:** most likely a missing hardened-runtime
@@ -100,3 +101,16 @@ APPLE_API_KEY=~/keys/AuthKey_XXXXXXXXXX.p8 APPLE_API_KEY_ID=XXXXXXXXXX APPLE_API
 
 This signs and notarises the `.app` and signs the DMG. The DMG itself is notarised and stapled only
 in CI (`xcrun notarytool submit … --wait` and `xcrun stapler staple` in the workflow).
+
+## The in-app updater
+
+- Installed copies read `update.json` from the latest release (at most once a day, Settings →
+  Updates) and offer the new version in a bar above the editor. Download and install are done by
+  macOS's Squirrel framework, which only accepts an update signed by the same Developer ID.
+- **Never edit, replace or delete `update.json` or the zip on a published release.** To fix a bad
+  release, publish a newer version.
+- **Testing an update end to end** needs two signed releases: install version N from its DMG, publish
+  N+1, then run Tiny Edit → Check for Updates… in the installed copy, click Download, then Restart
+  now. The app should relaunch as N+1 with your files and unsaved-text protection intact.
+- An app copied with `npm run install:app` (which uses `sudo`) is owned by root, so the updater cannot
+  replace it. Install from the DMG (drag to Applications) to get updates, or reinstall by hand.

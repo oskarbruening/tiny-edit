@@ -1,5 +1,11 @@
 # What's New in Tiny Edit
 
+## 0.5.0 — 2026-12-16
+
+- **Tiny Edit keeps itself up to date.** Once a day at most, Tiny Edit looks for a new version. When there is one, a bar at the top of the editor tells you, with a link to what changed. Click Download, then Restart now when it's ready, or Later to get it the next time you quit. You can skip a version you don't want, check right away with Tiny Edit → Check for Updates…, or turn automatic checks off in Settings.
+- **Download it, no building needed.** Tiny Edit is now signed and checked by Apple and published on GitHub, so it installs on any Apple Silicon Mac like any other app.
+- **Find the project on GitHub.** Tiny Edit is open source: About Tiny Edit says so, and Help → Tiny Edit on GitHub takes you there.
+
 ## 0.4.0 — 2026-12-16
 
 - **A label for your files.** The sidebar now has a small grey "FILE SHORTCUTS" heading above the list, so it's clear these are shortcuts to files that live elsewhere on your Mac.

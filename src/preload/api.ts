@@ -10,6 +10,7 @@ import {
 } from "../shared/ipc";
 import type { Appearance, Theme } from "../shared/themes";
 import type { AppState, StatePatch } from "../shared/state";
+import type { UpdateStatus } from "../shared/update";
 
 export type PreloadDeps = {
   versions: Partial<Record<"electron" | "chrome" | "node", string>>;
@@ -59,6 +60,12 @@ export function createApi(deps: PreloadDeps): Api {
     listThemes: () => call<ThemesList>(CHANNELS.themesList),
     onThemesChanged: (cb) => subscribe<Theme[]>(CHANNELS.themesChanged, cb),
     onAppearanceChanged: (cb) => subscribe<Appearance>(CHANNELS.appearanceChanged, cb),
+    getUpdateStatus: () => call<UpdateStatus>(CHANNELS.updateGet),
+    downloadUpdate: () => call(CHANNELS.updateDownload),
+    skipUpdate: (version) => call(CHANNELS.updateSkip, version),
+    installUpdate: () => call(CHANNELS.updateInstall),
+    dismissUpdate: () => call(CHANNELS.updateDismiss),
+    onUpdateStatus: (cb) => subscribe<UpdateStatus>(CHANNELS.updateStatus, cb),
   };
 
   /** Strips the IpcRendererEvent so nothing from the main side leaks into the page; returns an unsubscribe. */
